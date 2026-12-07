@@ -179,6 +179,16 @@
     return { id: id, name: name, side: side };
   }
 
+  // The text shown next to a port. The default anchors (IN, OUT) and the
+  // ports a side handle adds (TOP, LEFT 2…) only say where the cable sits,
+  // and a cable carries traffic both ways: they get no label. A real name
+  // (Port 5, eth0, SFP+ 1) is shown.
+  const GENERIC_PORT = /^(in|out|top|bottom|left|right)( \d+)?$/i;
+  function portLabel(port) {
+    const name = String((port && port.name) || '').trim();
+    return GENERIC_PORT.test(name) ? '' : name;
+  }
+
   // Cubic curve leaving each port along its side's normal.
   function bezierPath(x1, y1, x2, y2, sourceSide, targetSide) {
     const distance = Math.sqrt(Math.pow(x2 - x1, 2) + Math.pow(y2 - y1, 2));
@@ -408,6 +418,7 @@
     portAnchor: portAnchor,
     freeSides: freeSides,
     sidePort: sidePort,
+    portLabel: portLabel,
     bezierPath: bezierPath,
     linkLabel: linkLabel,
     labelBox: labelBox,

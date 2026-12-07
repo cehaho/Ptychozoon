@@ -652,7 +652,7 @@ select option {
 .port-handle:hover + .port-label {
   opacity: 1;
 }
-/* Always visible port labels (output ports or when multiple ports) */
+/* Always visible port labels (bottom side, or several ports) */
 .port-label.always-visible {
   opacity: 1;
 }

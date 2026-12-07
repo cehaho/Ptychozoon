@@ -177,6 +177,7 @@ export function renderTree(nodes) {
         }
 
         const alwaysVisible = side === 'bottom' || hasMultiplePorts ? 'always-visible' : '';
+        const label = TopologyCanvas.portLabel(port);
 
         portsHtml += `
           <div class="port-handle ${isConnected ? 'connected' : ''}"
@@ -185,8 +186,8 @@ export function renderTree(nodes) {
                data-port-id="${port.id}"
                data-side="${side}"
                data-index="${idx}"
-               title="${escapeHtml(port.name)}"></div>
-          <span class="port-label ${alwaysVisible}" style="${posStyle}">${escapeHtml(port.name)}</span>
+               title="${escapeHtml(label)}"></div>
+          ${label ? `<span class="port-label ${alwaysVisible}" style="${posStyle}">${escapeHtml(label)}</span>` : ''}
         `;
       });
     });

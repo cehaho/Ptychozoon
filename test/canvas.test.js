@@ -426,3 +426,14 @@ test('sidePort names the new port after its side and keeps names and ids unique'
     side: 'left'
   });
 });
+
+test('portLabel hides the generic anchors and keeps real port names', () => {
+  ['IN', 'OUT', 'in', 'TOP', 'BOTTOM 2', 'Left', 'RIGHT 3', ' OUT '].forEach((name) => {
+    assert.equal(Canvas.portLabel({ name: name }), '', name);
+  });
+  assert.equal(Canvas.portLabel({ name: 'Port 5' }), 'Port 5');
+  assert.equal(Canvas.portLabel({ name: 'eth0' }), 'eth0');
+  assert.equal(Canvas.portLabel({ name: 'Inbound' }), 'Inbound');
+  assert.equal(Canvas.portLabel({}), '');
+  assert.equal(Canvas.portLabel(null), '');
+});
