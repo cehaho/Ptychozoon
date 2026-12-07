@@ -1102,6 +1102,23 @@ select option {
   transition: all 0.12s;
   width: 100%;
 }
+/* A guest being dragged to another zone or container (app/child-drag.js). */
+.child-node-ghost {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  opacity: 0.9;
+  box-shadow: var(--shadow-float);
+  border-color: var(--accent);
+}
+.child-node.child-node-dragging {
+  opacity: 0.4;
+}
+.vlan-zone.drag-over,
+.node-container.is-container.drag-over {
+  border-color: var(--green);
+  box-shadow: 0 0 0 2px var(--green-soft);
+}
 .child-node:hover {
   background: var(--accent-soft);
   border-color: var(--accent);

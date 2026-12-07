@@ -258,3 +258,43 @@ test('the sample file is the shared document', () => {
     assert.equal(typeof link.id, 'string');
   });
 });
+
+test('moveToContainer moves a guest between zones, containers and the canvas', () => {
+  const doc = {
+    nodes: [
+      {
+        id: 'pve1',
+        isContainer: true,
+        zones: [
+          { id: 'z30', vlanId: 30, name: 'VLAN 30' },
+          { id: 'z20', vlanId: 20, name: 'VLAN 20' }
+        ]
+      },
+      { id: 'pve2', isContainer: true },
+      { id: 'lxc', containerId: 'pve1', zoneId: 'z30' },
+      { id: 'host', x: 0, y: 0 }
+    ]
+  };
+  const lxc = doc.nodes[2];
+  assert.equal(Topology.moveToContainer(doc, 'lxc', 'pve1', 'z20'), true);
+  assert.equal(lxc.zoneId, 'z20');
+  // Same place again: nothing changes.
+  assert.equal(Topology.moveToContainer(doc, 'lxc', 'pve1', 'z20'), false);
+  // The unassigned part of the same container.
+  assert.equal(Topology.moveToContainer(doc, 'lxc', 'pve1', null), true);
+  assert.equal(lxc.zoneId, undefined);
+  // A zone of another container is refused.
+  assert.equal(Topology.moveToContainer(doc, 'lxc', 'pve2', 'z30'), false);
+  assert.equal(lxc.containerId, 'pve1');
+  assert.equal(Topology.moveToContainer(doc, 'lxc', 'pve2', null), true);
+  assert.equal(lxc.containerId, 'pve2');
+  // Out onto the canvas, where it was dropped.
+  assert.equal(Topology.moveToContainer(doc, 'lxc', null, null, { x: 120.4, y: -80.6 }), true);
+  assert.equal(lxc.containerId, undefined);
+  assert.deepEqual([lxc.x, lxc.y], [120, -81]);
+  // Already outside, a container itself, or not a container: refused.
+  assert.equal(Topology.moveToContainer(doc, 'lxc', null, null), false);
+  assert.equal(Topology.moveToContainer(doc, 'pve2', 'pve1', null), false);
+  assert.equal(Topology.moveToContainer(doc, 'lxc', 'host', null), false);
+  assert.equal(Topology.moveToContainer(doc, 'missing', 'pve1', null), false);
+});

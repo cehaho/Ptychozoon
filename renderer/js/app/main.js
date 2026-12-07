@@ -37,6 +37,7 @@ import { bindProxmoxControls, openProxmoxModal } from './proxmox-ui.js';
 import { bindUnifiControls, openUnifiModal } from './unifi-ui.js';
 import { initTheme, toggleTheme } from './theme.js';
 import { initLatencyUi } from './latency-ui.js';
+import { startChildDrag } from './child-drag.js';
 import { initUpdates } from './updates.js';
 
 // Quick actions (actions.js) report through the page toasts and open the
@@ -50,6 +51,7 @@ initLatencyUi();
 
 setNodeEventHandlers({
   startDrag: startNodeDrag,
+  startChildDrag: startChildDrag,
   startConnection: startConnection,
   contextMenu: showNodeContextMenu,
   open: openNodeModal

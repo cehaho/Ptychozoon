@@ -35,6 +35,7 @@ function nodePosition(node, levels, maxLevel) {
 // live in modules that redraw the canvas themselves (drag, menu, node form).
 const nodeEvents = {
   startDrag: null,
+  startChildDrag: null,
   startConnection: null,
   contextMenu: null,
   open: null
@@ -318,7 +319,7 @@ export function renderTree(nodes) {
         const unassignedNodes = children.filter((c) => !c.zoneId);
         if (unassignedNodes.length > 0) {
           childrenHtml += `
-            <div class="vlan-zone">
+            <div class="vlan-zone" data-unassigned-zone="true">
               <div class="vlan-zone-header">
                 <div class="vlan-zone-header-left">
                   <span class="vlan-zone-badge" style="background: var(--soft); color: var(--faint);">
@@ -407,6 +408,9 @@ export function renderTree(nodes) {
       const childId = childEl.dataset.nodeId;
       const childNode = children.find((c) => c.id === childId);
       if (childNode) {
+        childEl.addEventListener('mousedown', (e) => {
+          if (nodeEvents.startChildDrag) nodeEvents.startChildDrag(e, childNode, childEl);
+        });
         childEl.addEventListener('dblclick', (e) => {
           e.stopPropagation();
           nodeEvents.open(childNode);
