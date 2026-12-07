@@ -652,7 +652,7 @@ select option {
 .port-handle:hover + .port-label {
   opacity: 1;
 }
-/* Always visible port labels (output ports or when multiple ports) */
+/* Always visible port labels (bottom side, or several ports) */
 .port-label.always-visible {
   opacity: 1;
 }
@@ -899,16 +899,18 @@ select option {
 }
 
 /* --- CONTAINER NODES --- */
+/* A container keeps one width: each child is a row, so adding one makes it
+   taller, never wider. (An absolutely placed box with width: auto shrinks to
+   fit its content, which made it grow sideways with every child.) */
 .node-container.is-container {
   min-width: 200px;
   min-height: 180px;
-  width: auto;
+  width: 300px;
   height: auto;
   border: 2px dashed var(--focus-ring);
   background: var(--bg-card);
 }
 .node-container.is-container.expanded {
-  width: auto;
   height: auto;
 }
 .node-container.is-container.collapsed {
@@ -1035,8 +1037,8 @@ select option {
 .container-content {
   padding: 12px;
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+  flex-direction: column;
+  gap: 8px;
   min-height: 80px;
   position: relative;
 }
@@ -1099,6 +1101,23 @@ select option {
   cursor: pointer;
   transition: all 0.12s;
   width: 100%;
+}
+/* A guest being dragged to another zone or container (app/child-drag.js). */
+.child-node-ghost {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  opacity: 0.9;
+  box-shadow: var(--shadow-float);
+  border-color: var(--accent);
+}
+.child-node.child-node-dragging {
+  opacity: 0.4;
+}
+.vlan-zone.drag-over,
+.node-container.is-container.drag-over {
+  border-color: var(--green);
+  box-shadow: 0 0 0 2px var(--green-soft);
 }
 .child-node:hover {
   background: var(--accent-soft);

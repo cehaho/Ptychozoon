@@ -35,6 +35,11 @@
       <span>Discover</span>
     </button>
 
+    <button class="toolbar-btn" id="btn-unifi" title="Import from UniFi">
+      <i data-lucide="network" class="w-4 h-4"></i>
+      <span>UniFi</span>
+    </button>
+
     <button class="toolbar-btn" id="btn-proxmox" title="Proxmox Guests">
       <i data-lucide="server" class="w-4 h-4"></i>
       <span>Proxmox</span>
@@ -286,6 +291,51 @@
 </div>
 
 <!-- Proxmox Guests Modal -->
+<div id="unifi-modal" class="modal-overlay hidden">
+  <div class="modal" style="width: 640px; max-width: 95vw;">
+    <div class="modal-header">
+      <h3><i data-lucide="network" class="w-5 h-5 inline mr-2"></i>Import from UniFi</h3>
+      <button data-close-modal="unifi-modal" class="text-slate-400 hover:text-ink">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p class="text-sm text-slate-400 mb-4">
+        Reads the devices and clients of a UniFi OS console (UDM, UCG, Cloud Key&hellip;) and who is
+        plugged into what, then draws them with their cables. Create a key in UniFi: Settings
+        &rarr; Control Plane &rarr; Integrations. The key is used for this request only and is not saved.
+        Nodes already on the canvas are recognised by MAC or address and keep their name and place.
+      </p>
+      <div class="grid grid-cols-2 gap-3">
+        <div class="form-group">
+          <label class="form-label">Console</label>
+          <input type="text" id="unifi-address" class="form-input" placeholder="192.168.1.1">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Site (optional)</label>
+          <input type="text" id="unifi-site" class="form-input" placeholder="Default">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">API key</label>
+        <input type="password" id="unifi-key" class="form-input" autocomplete="new-password">
+      </div>
+      <div class="flex flex-col gap-1 text-sm text-slate-300">
+        <label class="flex items-center gap-2"><input type="checkbox" id="unifi-insecure" checked> Accept the self-signed certificate</label>
+        <label class="flex items-center gap-2"><input type="checkbox" id="unifi-wireless" checked> Include Wi-Fi clients</label>
+        <label class="flex items-center gap-2"><input type="checkbox" id="unifi-random"> Include clients with a private (random) MAC address</label>
+        <label class="flex items-center gap-2"><input type="checkbox" id="unifi-replace" checked> Move cables that UniFi sees elsewhere</label>
+      </div>
+      <p id="unifi-status" class="text-sm text-slate-400 mt-3"></p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" data-close-modal="unifi-modal">Close</button>
+      <button class="btn btn-secondary hidden" id="btn-unifi-apply" data-action="apply-unifi">Add to Canvas</button>
+      <button class="btn btn-primary" data-action="discover-unifi">Read the Console</button>
+    </div>
+  </div>
+</div>
+
 <div id="proxmox-modal" class="modal-overlay hidden">
   <div class="modal" style="width: 820px; max-width: 95vw;">
     <div class="modal-header">
@@ -298,7 +348,9 @@
       <p class="text-sm text-slate-400 mb-4">
         Reads the virtual machines and containers of a Proxmox VE host through its API (port 8006).
         Create a token in Datacenter &rarr; Permissions &rarr; API Tokens; the secret is shown once.
-        The token is used for this request only and is not saved.
+        The token is used for this request only and is not saved. Each guest goes into a VLAN zone
+        named after its VLAN tag, with the address Proxmox reports (a VM needs the QEMU guest agent).
+        Guests already in the container are updated, not added twice.
       </p>
       <div class="grid grid-cols-2 gap-3">
         <div class="form-group">
@@ -786,6 +838,8 @@
 <script src="js/search.js"></script>
 <script src="js/export.js"></script>
 <script src="js/discovery.js"></script>
+<script src="js/unifi-map.js"></script>
+<script src="js/proxmox-map.js"></script>
 <script src="js/history.js"></script>
 <script src="js/desktop.js"></script>
 <script src="js/known-hosts-admin.js"></script>

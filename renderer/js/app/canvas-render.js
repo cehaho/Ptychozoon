@@ -35,6 +35,7 @@ function nodePosition(node, levels, maxLevel) {
 // live in modules that redraw the canvas themselves (drag, menu, node form).
 const nodeEvents = {
   startDrag: null,
+  startChildDrag: null,
   startConnection: null,
   contextMenu: null,
   open: null
@@ -177,6 +178,7 @@ export function renderTree(nodes) {
         }
 
         const alwaysVisible = side === 'bottom' || hasMultiplePorts ? 'always-visible' : '';
+        const label = TopologyCanvas.portLabel(port);
 
         portsHtml += `
           <div class="port-handle ${isConnected ? 'connected' : ''}"
@@ -185,8 +187,8 @@ export function renderTree(nodes) {
                data-port-id="${port.id}"
                data-side="${side}"
                data-index="${idx}"
-               title="${escapeHtml(port.name)}"></div>
-          <span class="port-label ${alwaysVisible}" style="${posStyle}">${escapeHtml(port.name)}</span>
+               title="${escapeHtml(label)}"></div>
+          ${label ? `<span class="port-label ${alwaysVisible}" style="${posStyle}">${escapeHtml(label)}</span>` : ''}
         `;
       });
     });
@@ -293,7 +295,7 @@ export function renderTree(nodes) {
               <div class="vlan-zone-header" data-toggle-zone="${escapeHtml(zone.id)}">
                 <div class="vlan-zone-header-left">
                   <span class="vlan-zone-badge" style="background: ${zoneColor}20; color: ${zoneColor}; border: 1px solid ${zoneColor}40;">
-                    VLAN ${escapeHtml(zone.vlanId)}
+                    ${escapeHtml(Topology.zoneBadge(zone))}
                   </span>
                   <span class="vlan-zone-name">${escapeHtml(zone.name)}</span>
                 </div>
@@ -317,7 +319,7 @@ export function renderTree(nodes) {
         const unassignedNodes = children.filter((c) => !c.zoneId);
         if (unassignedNodes.length > 0) {
           childrenHtml += `
-            <div class="vlan-zone">
+            <div class="vlan-zone" data-unassigned-zone="true">
               <div class="vlan-zone-header">
                 <div class="vlan-zone-header-left">
                   <span class="vlan-zone-badge" style="background: var(--soft); color: var(--faint);">
@@ -406,6 +408,9 @@ export function renderTree(nodes) {
       const childId = childEl.dataset.nodeId;
       const childNode = children.find((c) => c.id === childId);
       if (childNode) {
+        childEl.addEventListener('mousedown', (e) => {
+          if (nodeEvents.startChildDrag) nodeEvents.startChildDrag(e, childNode, childEl);
+        });
         childEl.addEventListener('dblclick', (e) => {
           e.stopPropagation();
           nodeEvents.open(childNode);
@@ -436,8 +441,9 @@ export function renderTree(nodes) {
     const position = nodePosition(node, levels, maxLevel);
     el.style.left = position.x + 'px';
     el.style.top = position.y + 'px';
-    el.style.width = '140px';
-    el.style.height = '140px';
+    const size = TopologyCanvas.nodeSize(node.ports);
+    el.style.width = size.width + 'px';
+    el.style.height = size.height + 'px';
     el.style.pointerEvents = 'auto';
 
     const view = statusView(node.status);

@@ -717,6 +717,44 @@
     return node;
   }
 
+  // Moves a node into a container, in one of its zones or none (`zoneId`
+  // null), or out of any container (`containerId` null) to `point` on the
+  // canvas. Returns true when something changed. A zone that is not one of
+  // the container's, a container that is not one, and a container dropped
+  // into anything are refused.
+  function moveToContainer(doc, nodeId, containerId, zoneId, point) {
+    const nodes = (doc && doc.nodes) || [];
+    const node = nodes.find((candidate) => candidate.id === nodeId);
+    if (!node || node.isContainer) return false;
+    if (!containerId) {
+      if (!node.containerId) return false;
+      delete node.containerId;
+      delete node.zoneId;
+      if (point && Number.isFinite(point.x) && Number.isFinite(point.y)) {
+        node.x = Math.round(point.x);
+        node.y = Math.round(point.y);
+      }
+      return true;
+    }
+    const container = nodes.find((candidate) => candidate.id === containerId);
+    if (!container || !container.isContainer) return false;
+    const zone = zoneId ? (container.zones || []).find((item) => item.id === zoneId) : null;
+    if (zoneId && !zone) return false;
+    const nextZone = zone ? zone.id : undefined;
+    if (node.containerId === containerId && (node.zoneId || undefined) === nextZone) return false;
+    node.containerId = containerId;
+    if (nextZone) node.zoneId = nextZone;
+    else delete node.zoneId;
+    return true;
+  }
+
+  // The badge of a VLAN zone: `VLAN 30`, or `LAN` for a zone grouped by
+  // subnet whose VLAN number is not known (no id, or 0).
+  function zoneBadge(zone) {
+    const vlan = Number(zone && zone.vlanId);
+    return Number.isInteger(vlan) && vlan > 0 ? 'VLAN ' + vlan : 'LAN';
+  }
+
   function secretType(node) {
     const secret = node && node.sshSecret;
     if (!secret || (secret.type !== 'password' && secret.type !== 'passphrase')) return '';
@@ -833,6 +871,8 @@
     setCable: setCable,
     removeNode: removeNode,
     createNode: createNode,
+    zoneBadge: zoneBadge,
+    moveToContainer: moveToContainer,
     collectPorts: collectPorts,
     secretType: secretType,
     stripNodeSecretValues: stripNodeSecretValues,

@@ -19,6 +19,7 @@ mod secrets;
 mod snmp;
 mod ssh;
 mod topology;
+mod unifi;
 mod updates;
 
 use std::sync::{Arc, Mutex as StdMutex};
@@ -217,6 +218,17 @@ async fn network_identify(app: tauri::AppHandle, hosts: Vec<Value>) -> Value {
 }
 
 #[tauri::command]
+async fn unifi_discover(
+    address: String,
+    port: Option<u16>,
+    api_key: String,
+    site: Option<String>,
+    insecure_tls: Option<bool>,
+) -> Value {
+    unifi::discover(address, port, api_key, site, insecure_tls).await
+}
+
+#[tauri::command]
 async fn proxmox_discover(
     address: String,
     port: Option<u16>,
@@ -322,6 +334,7 @@ pub fn run() {
             network_enrich,
             network_identify,
             proxmox_discover,
+            unifi_discover,
             monitor_start,
             monitor_stop,
             alerts::alerts_notify,

@@ -880,10 +880,11 @@
         const zoneId = zoneEl.dataset.zoneId;
         const zone = (node.zones || []).find((candidate) => candidate.id === zoneId);
         const countEl = zoneEl.querySelector('.vlan-zone-count');
+        const badgeEl = zoneEl.querySelector('.vlan-zone-badge');
         container.zones.push(
           Object.assign(boxOf(zoneEl), {
             name: zone ? zone.name : 'Unassigned',
-            badge: zone ? 'VLAN ' + (zone.vlanId === undefined ? '' : zone.vlanId) : 'DEFAULT',
+            badge: badgeEl ? badgeEl.textContent.trim() : 'DEFAULT',
             color: zone ? zone.color : '#888888',
             count: countEl ? countEl.textContent.trim() : '',
             headerHeight: boxOf(header).height

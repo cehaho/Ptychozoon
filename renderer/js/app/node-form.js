@@ -165,7 +165,7 @@ function updateZoneDropdown() {
   if (nodeZoneGroup) nodeZoneGroup.style.display = 'block';
   let options = '<option value="">No zone (default)</option>';
   container.zones.forEach((zone) => {
-    options += `<option value="${zone.id}">VLAN ${zone.vlanId} - ${escapeHtml(zone.name)}</option>`;
+    options += `<option value="${zone.id}">${escapeHtml(Topology.zoneBadge(zone))} - ${escapeHtml(zone.name)}</option>`;
   });
   if (nodeZoneSelect) nodeZoneSelect.innerHTML = options;
 }

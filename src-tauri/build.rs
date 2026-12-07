@@ -21,6 +21,7 @@ fn main() {
         "network_enrich",
         "network_identify",
         "proxmox_discover",
+        "unifi_discover",
         "monitor_start",
         "monitor_stop",
         "alerts_notify",

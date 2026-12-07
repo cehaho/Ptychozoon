@@ -179,6 +179,37 @@
     return { id: id, name: name, side: side };
   }
 
+  // The text shown next to a port. The default anchors (IN, OUT) and the
+  // ports a side handle adds (TOP, LEFT 2…) only say where the cable sits,
+  // and a cable carries traffic both ways: they get no label. A real name
+  // (Port 5, eth0, SFP+ 1) is shown.
+  const GENERIC_PORT = /^(in|out|top|bottom|left|right)( \d+)?$/i;
+  function portLabel(port) {
+    const name = String((port && port.name) || '').trim();
+    return GENERIC_PORT.test(name) ? '' : name;
+  }
+
+  // Size of a node box, in pixels. A node is 140 x 140; labelled ports on
+  // one side widen it (top, bottom) or heighten it (left, right) so their
+  // names do not overlap: PORT_SPACING per label, plus a margin.
+  const NODE_SIZE = 140;
+  const PORT_SPACING = 56;
+  const PORT_ROW = 26;
+  function nodeSize(ports) {
+    const count = { top: 0, bottom: 0, left: 0, right: 0 };
+    (ports || []).forEach((port) => {
+      if (port && Object.prototype.hasOwnProperty.call(count, port.side) && portLabel(port)) {
+        count[port.side] += 1;
+      }
+    });
+    const across = Math.max(count.top, count.bottom);
+    const down = Math.max(count.left, count.right);
+    return {
+      width: Math.max(NODE_SIZE, (across + 1) * PORT_SPACING),
+      height: Math.max(NODE_SIZE, (down + 1) * PORT_ROW)
+    };
+  }
+
   // Cubic curve leaving each port along its side's normal.
   function bezierPath(x1, y1, x2, y2, sourceSide, targetSide) {
     const distance = Math.sqrt(Math.pow(x2 - x1, 2) + Math.pow(y2 - y1, 2));
@@ -408,6 +439,9 @@
     portAnchor: portAnchor,
     freeSides: freeSides,
     sidePort: sidePort,
+    portLabel: portLabel,
+    nodeSize: nodeSize,
+    PORT_SPACING: PORT_SPACING,
     bezierPath: bezierPath,
     linkLabel: linkLabel,
     labelBox: labelBox,
