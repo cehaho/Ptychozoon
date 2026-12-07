@@ -6,8 +6,13 @@
 //! Proxmox shows once when the token is created.
 //!
 //! Requests are `GET /version`, `GET /nodes`, then `/nodes/{node}/qemu` and
-//! `/nodes/{node}/lxc` per node. A node name is checked before it goes into a
-//! URL. Redirects are not followed.
+//! `/nodes/{node}/lxc` per node. For each guest, `/config` gives the network
+//! cards (MAC, VLAN `tag`, static `ip`); for a running guest, the live
+//! address comes from `/lxc/{vmid}/interfaces`, or for a VM from the QEMU
+//! guest agent (`/qemu/{vmid}/agent/network-get-interfaces`) when it runs.
+//! Each of these extra requests may fail (no agent, missing permission):
+//! the guest is then listed without it. A node name is checked before it
+//! goes into a URL. Redirects are not followed.
 
 use std::time::Duration;
 
@@ -164,6 +169,170 @@ pub fn parse_guests(value: &Value, kind: &str) -> Vec<Value> {
     guests
 }
 
+/// One network card of a guest, from its `/config`: `net0` is
+/// `name=eth0,bridge=vmbr0,hwaddr=BC:24:11:AA:BB:CC,ip=192.168.30.5/24,tag=30`
+/// for a container and `virtio=BC:24:11:AA:BB:CC,bridge=vmbr0,tag=30` for a
+/// VM. `ip` is kept only when static (not `dhcp`, `manual` or `auto`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuestNic {
+    pub mac: Option<String>,
+    pub vlan: Option<u16>,
+    pub ip: Option<String>,
+}
+
+fn normalize_mac(text: &str) -> Option<String> {
+    let hex: String = text.chars().filter(|character| *character != ':').collect();
+    if hex.len() != 12 || !hex.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return None;
+    }
+    let hex = hex.to_ascii_lowercase();
+    Some(
+        (0..6)
+            .map(|index| &hex[index * 2..index * 2 + 2])
+            .collect::<Vec<_>>()
+            .join(":"),
+    )
+}
+
+/// The address part of `192.168.30.5/24`, if it is an IP address.
+fn address_of(cidr: &str) -> Option<String> {
+    let address = cidr.split('/').next()?.trim();
+    address
+        .parse::<std::net::IpAddr>()
+        .ok()
+        .map(|ip| ip.to_string())
+}
+
+/// The network cards of a guest config (`net0` … `net31`), in order.
+pub fn parse_nics(config: &Value) -> Vec<GuestNic> {
+    let Some(data) = config.get("data").and_then(Value::as_object) else {
+        return Vec::new();
+    };
+    let mut nics = Vec::new();
+    for index in 0..32 {
+        let Some(text) = data.get(&format!("net{index}")).and_then(Value::as_str) else {
+            continue;
+        };
+        let mut nic = GuestNic::default();
+        for part in text.split(',') {
+            let Some((key, value)) = part.split_once('=') else {
+                continue;
+            };
+            let key = key.trim();
+            let value = value.trim();
+            match key {
+                "hwaddr" | "virtio" | "e1000" | "e1000e" | "rtl8139" | "vmxnet3" => {
+                    if nic.mac.is_none() {
+                        nic.mac = normalize_mac(value);
+                    }
+                }
+                "tag" => {
+                    nic.vlan = value
+                        .parse::<u16>()
+                        .ok()
+                        .filter(|tag| (1..=4094).contains(tag))
+                }
+                "ip" => nic.ip = address_of(value),
+                _ => {}
+            }
+        }
+        nics.push(nic);
+    }
+    nics
+}
+
+/// A usable address: not loopback, not link-local, not unspecified.
+fn usable(ip: &str) -> bool {
+    match ip.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(v4)) => {
+            !v4.is_loopback() && !v4.is_link_local() && !v4.is_unspecified()
+        }
+        Ok(std::net::IpAddr::V6(v6)) => {
+            !v6.is_loopback() && !v6.is_unspecified() && (v6.segments()[0] & 0xffc0) != 0xfe80
+        }
+        Err(_) => false,
+    }
+}
+
+/// Live addresses of a running container (`/lxc/{vmid}/interfaces`):
+/// `{ "data": [ { "name": "eth0", "hwaddr": "…", "inet": "192.168.30.5/24" } ] }`.
+/// Per MAC, IPv4 first.
+pub fn parse_lxc_interfaces(value: &Value) -> Vec<(Option<String>, String)> {
+    let mut found = Vec::new();
+    for entry in value
+        .get("data")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        if entry.get("name").and_then(Value::as_str) == Some("lo") {
+            continue;
+        }
+        let mac = entry
+            .get("hwaddr")
+            .and_then(Value::as_str)
+            .and_then(normalize_mac);
+        for key in ["inet", "inet6"] {
+            if let Some(ip) = entry.get(key).and_then(Value::as_str).and_then(address_of)
+                && usable(&ip)
+            {
+                found.push((mac.clone(), ip));
+            }
+        }
+    }
+    found
+}
+
+/// Live addresses from the QEMU guest agent:
+/// `{ "data": { "result": [ { "name": "eth0", "hardware-address": "…",
+/// "ip-addresses": [ { "ip-address-type": "ipv4", "ip-address": "…" } ] } ] } }`.
+pub fn parse_agent_interfaces(value: &Value) -> Vec<(Option<String>, String)> {
+    let mut found = Vec::new();
+    let list = value
+        .get("data")
+        .and_then(|data| data.get("result"))
+        .and_then(Value::as_array);
+    for entry in list.into_iter().flatten() {
+        let mac = entry
+            .get("hardware-address")
+            .and_then(Value::as_str)
+            .and_then(normalize_mac);
+        let mut addresses: Vec<(bool, String)> = entry
+            .get("ip-addresses")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|address| {
+                let ip = address.get("ip-address").and_then(Value::as_str)?;
+                let v4 = address.get("ip-address-type").and_then(Value::as_str) == Some("ipv4");
+                usable(ip).then(|| (v4, ip.to_string()))
+            })
+            .collect();
+        addresses.sort_by_key(|(v4, _)| !*v4);
+        found.extend(addresses.into_iter().map(|(_, ip)| (mac.clone(), ip)));
+    }
+    found
+}
+
+/// The guest's first card, with the live address of that card when known
+/// (else any live IPv4, else the static one): `{ "mac", "vlan", "address" }`.
+pub fn guest_network(nics: &[GuestNic], live: &[(Option<String>, String)]) -> Value {
+    let first = nics.first().cloned().unwrap_or_default();
+    let is_v4 = |ip: &String| ip.parse::<std::net::Ipv4Addr>().is_ok();
+    let on_card = live
+        .iter()
+        .filter(|(mac, _)| first.mac.is_some() && mac == &first.mac)
+        .map(|(_, ip)| ip)
+        .find(|ip| is_v4(ip));
+    let any_v4 = live.iter().map(|(_, ip)| ip).find(|ip| is_v4(ip));
+    let address = on_card
+        .or(any_v4)
+        .cloned()
+        .or(first.ip.clone())
+        .or_else(|| live.first().map(|(_, ip)| ip.clone()));
+    json!({ "mac": first.mac, "vlan": first.vlan, "address": address })
+}
+
 /// A guest name that is safe to show and to copy into a node name.
 fn clean_name(name: &str) -> String {
     let text: String = name
@@ -292,6 +461,9 @@ pub async fn discover(
             .unwrap_or_default();
         let mut guests = qemu;
         guests.extend(lxc);
+        for guest in &mut guests {
+            add_network(&client, &base, &name, guest, &token).await;
+        }
         found.push(json!({ "name": name, "status": status, "guests": guests }));
     }
     json!({
@@ -300,6 +472,53 @@ pub async fn discover(
         "release": version.get("data").and_then(|data| data.get("release")).and_then(Value::as_str),
         "nodes": found,
     })
+}
+
+/// Adds `mac`, `vlan` and `address` to a guest. A request that fails
+/// leaves the field empty.
+async fn add_network(
+    client: &reqwest::Client,
+    base: &str,
+    node: &str,
+    guest: &mut Value,
+    token: &ApiToken,
+) {
+    let (Some(vmid), Some(kind)) = (
+        guest.get("vmid").and_then(Value::as_u64),
+        guest
+            .get("type")
+            .and_then(Value::as_str)
+            .map(str::to_string),
+    ) else {
+        return;
+    };
+    let path = format!("{base}/nodes/{node}/{kind}/{vmid}");
+    let nics = get(client, &format!("{path}/config"), token)
+        .await
+        .map(|value| parse_nics(&value))
+        .unwrap_or_default();
+    let running = guest.get("status").and_then(Value::as_str) == Some("running");
+    let live = if !running {
+        Vec::new()
+    } else if kind == "lxc" {
+        get(client, &format!("{path}/interfaces"), token)
+            .await
+            .map(|value| parse_lxc_interfaces(&value))
+            .unwrap_or_default()
+    } else {
+        get(
+            client,
+            &format!("{path}/agent/network-get-interfaces"),
+            token,
+        )
+        .await
+        .map(|value| parse_agent_interfaces(&value))
+        .unwrap_or_default()
+    };
+    let network = guest_network(&nics, &live);
+    for key in ["mac", "vlan", "address"] {
+        guest[key] = network[key].clone();
+    }
 }
 
 fn failed(message: String) -> Value {
@@ -416,6 +635,81 @@ mod tests {
         assert_eq!(guests[1]["status"], "stopped");
         assert_eq!(guests[1]["template"], true);
         assert!(parse_guests(&json!({ "data": "x" }), "lxc").is_empty());
+    }
+
+    #[test]
+    fn network_cards_give_mac_vlan_and_static_ip() {
+        let lxc = json!({ "data": {
+            "hostname": "zulip",
+            "net0": "name=eth0,bridge=vmbr0,firewall=1,hwaddr=BC:24:11:AA:BB:CC,ip=192.168.30.137/24,gw=192.168.30.1,tag=30,type=veth",
+            "net1": "name=eth1,bridge=vmbr1,hwaddr=BC:24:11:00:00:01,ip=dhcp"
+        } });
+        let nics = parse_nics(&lxc);
+        assert_eq!(nics.len(), 2);
+        assert_eq!(nics[0].mac.as_deref(), Some("bc:24:11:aa:bb:cc"));
+        assert_eq!(nics[0].vlan, Some(30));
+        assert_eq!(nics[0].ip.as_deref(), Some("192.168.30.137"));
+        assert_eq!(nics[1].ip, None);
+        assert_eq!(nics[1].vlan, None);
+
+        let vm = json!({ "data": { "net0": "virtio=BC:24:11:12:34:56,bridge=vmbr0,tag=4095" } });
+        let nics = parse_nics(&vm);
+        assert_eq!(nics[0].mac.as_deref(), Some("bc:24:11:12:34:56"));
+        assert_eq!(nics[0].vlan, None, "4095 is not a VLAN id");
+        assert!(parse_nics(&json!({ "data": "x" })).is_empty());
+    }
+
+    #[test]
+    fn live_addresses_skip_loopback_and_link_local() {
+        let lxc = json!({ "data": [
+            { "name": "lo", "hwaddr": "00:00:00:00:00:00", "inet": "127.0.0.1/8" },
+            { "name": "eth0", "hwaddr": "bc:24:11:aa:bb:cc", "inet": "192.168.30.137/24",
+              "inet6": "fe80::be24:11ff:feaa:bbcc/64" }
+        ] });
+        assert_eq!(
+            parse_lxc_interfaces(&lxc),
+            vec![(
+                Some("bc:24:11:aa:bb:cc".to_string()),
+                "192.168.30.137".to_string()
+            )]
+        );
+        let agent = json!({ "data": { "result": [
+            { "name": "lo", "ip-addresses": [ { "ip-address-type": "ipv4", "ip-address": "127.0.0.1" } ] },
+            { "name": "ens18", "hardware-address": "bc:24:11:12:34:56", "ip-addresses": [
+                { "ip-address-type": "ipv6", "ip-address": "2001:db8::5" },
+                { "ip-address-type": "ipv4", "ip-address": "10.0.20.5" } ] }
+        ] } });
+        let live = parse_agent_interfaces(&agent);
+        assert_eq!(live[0].1, "10.0.20.5");
+        assert_eq!(live[1].1, "2001:db8::5");
+    }
+
+    #[test]
+    fn the_guest_address_prefers_the_live_ipv4_of_its_first_card() {
+        let nics = vec![GuestNic {
+            mac: Some("bc:24:11:aa:bb:cc".to_string()),
+            vlan: Some(30),
+            ip: Some("192.168.30.9".to_string()),
+        }];
+        let live = vec![
+            (
+                Some("bc:24:11:00:00:01".to_string()),
+                "10.9.9.9".to_string(),
+            ),
+            (
+                Some("bc:24:11:aa:bb:cc".to_string()),
+                "192.168.30.137".to_string(),
+            ),
+        ];
+        let network = guest_network(&nics, &live);
+        assert_eq!(network["address"], "192.168.30.137");
+        assert_eq!(network["vlan"], 30);
+        assert_eq!(network["mac"], "bc:24:11:aa:bb:cc");
+        // Stopped: the static address from the config.
+        assert_eq!(guest_network(&nics, &[])["address"], "192.168.30.9");
+        // Nothing known.
+        let empty = guest_network(&[], &[]);
+        assert!(empty["address"].is_null() && empty["vlan"].is_null());
     }
 
     #[test]

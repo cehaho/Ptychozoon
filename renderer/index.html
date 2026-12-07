@@ -348,7 +348,9 @@
       <p class="text-sm text-slate-400 mb-4">
         Reads the virtual machines and containers of a Proxmox VE host through its API (port 8006).
         Create a token in Datacenter &rarr; Permissions &rarr; API Tokens; the secret is shown once.
-        The token is used for this request only and is not saved.
+        The token is used for this request only and is not saved. Each guest goes into a VLAN zone
+        named after its VLAN tag, with the address Proxmox reports (a VM needs the QEMU guest agent).
+        Guests already in the container are updated, not added twice.
       </p>
       <div class="grid grid-cols-2 gap-3">
         <div class="form-group">
@@ -837,6 +839,7 @@
 <script src="js/export.js"></script>
 <script src="js/discovery.js"></script>
 <script src="js/unifi-map.js"></script>
+<script src="js/proxmox-map.js"></script>
 <script src="js/history.js"></script>
 <script src="js/desktop.js"></script>
 <script src="js/known-hosts-admin.js"></script>

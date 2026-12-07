@@ -1,11 +1,12 @@
 // Proxmox guests: ask the API of a Proxmox VE host (port 8006) for its virtual
 // machines and containers, then add the selected ones under a Proxmox
-// container node on the canvas.
+// container node on the canvas, one VLAN zone per VLAN tag
+// (js/proxmox-map.js). Importing again updates the guests already there.
 //
 // The API token is used for this request only: it is not written to the
 // topology file nor to the keyring.
 
-import { Topology } from './libs.js';
+import { ProxmoxMap } from './libs.js';
 import { escapeHtml } from './util.js';
 import { state } from './state.js';
 import { closeModal, onAction, openModal, toastError, toastInfo, toastSuccess } from './ui.js';
@@ -13,6 +14,7 @@ import { saveConfig } from './io.js';
 import { viewportCenter } from './viewport.js';
 import { renderTree } from './canvas-render.js';
 import { refreshHostList } from './host-list.js';
+import { saveStateForUndo } from './undo.js';
 
 let guests = []; // { node, vmid, name, type, status, selected }
 let targetHost = '';
@@ -99,7 +101,7 @@ function renderGuests() {
   const table = document.createElement('table');
   table.className = 'discovery-table';
   table.innerHTML =
-    '<thead><tr><th></th><th>VMID</th><th>Name</th><th>Kind</th><th>Node</th><th>Status</th></tr></thead>';
+    '<thead><tr><th></th><th>VMID</th><th>Name</th><th>Kind</th><th>Address</th><th>VLAN</th><th>Node</th><th>Status</th></tr></thead>';
   const body = document.createElement('tbody');
   guests.forEach((guest, index) => {
     const row = document.createElement('tr');
@@ -108,6 +110,8 @@ function renderGuests() {
       <td class="font-mono">${escapeHtml(String(guest.vmid))}</td>
       <td>${escapeHtml(guest.name)}</td>
       <td class="text-slate-400">${guest.type === 'lxc' ? 'Container' : 'VM'}</td>
+      <td class="font-mono">${escapeHtml(guest.address || '')}</td>
+      <td class="text-slate-400">${guest.vlan ? escapeHtml(String(guest.vlan)) : ''}</td>
       <td class="text-slate-400">${escapeHtml(guest.node)}</td>
       <td class="text-slate-400">${escapeHtml(guest.status || '')}</td>
     `;
@@ -120,59 +124,24 @@ function renderGuests() {
   container.appendChild(table);
 }
 
-// The container node that holds the guests of this Proxmox host, created on
-// its first import.
-function ensureContainer(host) {
-  const existing = state.config.nodes.find(
-    (node) =>
-      node.isContainer && node.containerType === 'proxmox' && String(node.address || '') === host
-  );
-  if (existing) return existing;
-  const center = viewportCenter() || {};
-  const container = Topology.createNode({
-    id: 'node_' + Date.now() + '_pve',
-    name: host,
-    address: host,
-    icon: 'server',
-    isContainer: true,
-    containerType: 'proxmox',
-    expanded: true,
-    x: Number.isFinite(center.x) ? Math.round(center.x) : 0,
-    y: Number.isFinite(center.y) ? Math.round(center.y) : 0
-  });
-  state.config.nodes.push(container);
-  return container;
-}
-
 async function addGuests() {
   const selected = guests.filter((guest) => guest.selected);
   if (selected.length === 0) {
     toastInfo('Nothing selected', 'Tick the guests you want to add to the canvas');
     return;
   }
-  const container = ensureContainer(targetHost);
-  const stamp = Date.now();
-  selected.forEach((guest, index) => {
-    const node = Topology.createNode({
-      id: 'node_' + stamp + '_' + index,
-      name: guest.name,
-      // The API does not report the guest address: it is set later in the
-      // node form, and until then the node is not monitored.
-      address: '',
-      icon: 'server',
-      containerId: container.id
-    });
-    state.config.nodes.push(node);
-  });
+  saveStateForUndo('Import Proxmox guests');
+  const stats = ProxmoxMap.applyGuests(state.config, targetHost, selected, viewportCenter());
   const saved = await saveConfig();
   if (saved && saved.success === false) {
     toastError('Save failed', saved.error || 'The topology could not be saved');
     return;
   }
-  toastSuccess(
-    'Guests added',
-    `${selected.length} guest${selected.length === 1 ? '' : 's'} added under ${container.name}`
-  );
+  const parts = [];
+  if (stats.added) parts.push(`${stats.added} added`);
+  if (stats.updated) parts.push(`${stats.updated} updated`);
+  if (stats.zones) parts.push(`${stats.zones} VLAN zone${stats.zones === 1 ? '' : 's'} created`);
+  toastSuccess('Guests imported', `${parts.join(', ')} under ${stats.container.name}`);
   closeModal('proxmox-modal');
   renderTree(state.config.nodes);
   refreshHostList();

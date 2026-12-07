@@ -95,7 +95,8 @@ Le bouton **Proxmox** (barre d’outils, ou depuis la fenêtre de découverte) l
 - **Jeton** : créé dans Datacenter → Permissions → API Tokens ; l’identifiant ressemble à `user@realm!nom`, le secret n’est affiché qu’une fois. Le jeton n’est **pas enregistré** : il ne sert qu’à ces requêtes, n’est écrit ni dans le fichier de topologie ni dans le trousseau, et aucun message d’erreur ne le répète.
 - **TLS** : le certificat autosigné est accepté par défaut (case décochable). Sans cette case, un certificat refusé donne un message explicite.
 - **Port** : 8006 par défaut ; le champ accepte `pve.lan`, `10.0.0.5`, `10.0.0.5:8006`, `https://pve.lan:8006/` et une adresse IPv6.
-- **Ajout** : les invités cochés (les invités en marche le sont d’office) deviennent des nœuds sous un conteneur `proxmox` nommé d’après l’hôte, créé au premier import. L’API ne donne pas l’adresse des invités : elle se saisit ensuite dans le formulaire du nœud, et d’ici là le nœud n’est pas supervisé.
+- **Réseau des invités** : pour chaque invité, `/nodes/<nœud>/<qemu|lxc>/<vmid>/config` donne ses cartes (`net0`…) : MAC, VLAN (`tag=`, 1 à 4094) et IP statique (`ip=`, ignorée si `dhcp`/`manual`). Pour un invité en marche, l’adresse réelle vient de `/lxc/<vmid>/interfaces` (conteneur) ou de l’agent QEMU `/qemu/<vmid>/agent/network-get-interfaces` (VM, s’il est installé et lancé). L’adresse retenue est l’IPv4 réelle de la première carte, sinon une autre IPv4 réelle, sinon l’IP statique. Chaque requête en plus peut échouer (pas d’agent, droit manquant : `VM.Audit`, et `VM.Monitor` ou `VM.GuestAgent.Audit` pour l’agent) : l’invité est alors listé sans cette information.
+- **Ajout** : les invités cochés (les invités en marche le sont d’office) deviennent des nœuds sous un conteneur `proxmox` nommé d’après l’hôte, créé au premier import, avec leur adresse et leur MAC. Chaque VLAN devient une zone du conteneur (`VLAN 30`), créée si aucune zone n’a déjà ce numéro ; un invité sans VLAN reste hors zone. Un invité déjà dans le conteneur (même MAC, sinon même nom, ou nom saisi à la main qui finit par le sien, comme `LXC Zulip` pour `zulip`) est mis à jour au lieu d’être ajouté : son adresse et sa MAC sont complétées si elles manquaient et il rejoint sa zone, son nom reste. L’import s’annule en un seul *Annuler*. La logique est dans `renderer/js/proxmox-map.js`.
 - **Limites** : pas de lecture des pools, des étiquettes, du disque ni de l’agent invité ; 8 nœuds et 512 invités au plus ; un nœud hors ligne laisse ses deux listes vides ; pas de vérification du certificat, donc ne pas se fier au nom de l’hôte pour l’authentification.
 
 ## Import UniFi
@@ -150,6 +151,7 @@ Ptychozoon/
 │       ├── export.js       # Export image : SVG autonome, PNG, boîte d’options
 │       ├── discovery.js    # Découverte : noms et icônes suggérés, dédoublonnage, placement
 │       ├── unifi-map.js    # Import UniFi : nœuds, câbles et placement en arbre
+│       ├── proxmox-map.js  # Import Proxmox : invités, zones VLAN, mise à jour
 │       ├── history.js      # Historique de latence par nœud (tampon, stats, courbe)
 │       ├── desktop.js      # window.desktopAPI branché sur Tauri
 │       ├── known-hosts-admin.js  # Section « SSH host keys » de l’Admin
