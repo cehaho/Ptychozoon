@@ -78,6 +78,12 @@
     alerts: {
       notify: (title, body) => invoke('alerts_notify', { title, body })
     },
+    updates: {
+      check: () => invoke('updates_check'),
+      install: () => invoke('updates_install'),
+      restart: () => invoke('updates_restart'),
+      onProgress: (callback) => subscribe('update-progress', callback)
+    },
     actions: {
       openWeb: (address, scheme, port) => invoke('actions_open_web', { address, scheme, port }),
       traceroute: (host) => invoke('actions_traceroute', { host }),

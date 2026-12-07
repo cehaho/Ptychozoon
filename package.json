@@ -1,6 +1,6 @@
 {
   "name": "ptychozoon",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Interactive network topology viewer with SSH terminal, network discovery, and real-time monitoring",
   "scripts": {
     "start": "tauri dev",
@@ -8,6 +8,7 @@
     "test": "node --test && cargo test --manifest-path src-tauri/Cargo.toml",
     "postinstall": "node scripts/copy-vendor.js",
     "build": "tauri build",
+    "build:release": "tauri build --config src-tauri/tauri.updater.conf.json",
     "lint": "eslint . && prettier --check . && cargo fmt --manifest-path src-tauri/Cargo.toml --check && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings",
     "format": "prettier --write . && cargo fmt --manifest-path src-tauri/Cargo.toml"
   },

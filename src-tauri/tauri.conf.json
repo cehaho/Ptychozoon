@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Ptychozoon",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "identifier": "app.ptychozoon",
   "build": {
     "frontendDist": "../renderer",
@@ -25,6 +25,12 @@
     ],
     "security": {
       "csp": null
+    }
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": ["https://github.com/cehaho/Ptychozoon/releases/latest/download/latest.json"],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IERBMjY5NEU2MTRGRjc3ODEKUldTQmQvOFU1cFFtMnUyTmlRemYzQ2dtaytyeHBXcXdPMWU5QytBQTNhSnJ5U1pYN0piV2duNG8K"
     }
   },
   "bundle": {

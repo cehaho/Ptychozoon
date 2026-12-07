@@ -91,6 +91,9 @@
     <button class="toolbar-btn" id="btn-theme" title="Toggle Dark/Light Theme">
       <i data-lucide="moon" class="w-4 h-4" id="theme-icon"></i>
     </button>
+    <button class="toolbar-btn" id="btn-updates" title="Check for Updates">
+      <i data-lucide="download" class="w-4 h-4"></i>
+    </button>
 
     <div class="toolbar-divider"></div>
 
@@ -736,6 +739,30 @@
     <div class="modal-body">
       <p id="traceroute-status" class="text-xs text-slate-400 mb-2"></p>
       <pre id="traceroute-output" class="text-xs font-mono whitespace-pre overflow-auto p-3 rounded" style="max-height: 60vh; background: var(--terminal); color: #e8e8e8;"></pre>
+    </div>
+  </div>
+</div>
+
+<!-- Update -->
+<div id="update-modal" class="modal-overlay hidden">
+  <div class="modal" style="width: 520px;">
+    <div class="modal-header">
+      <h3><i data-lucide="download" class="w-5 h-5 inline mr-2"></i>Update Available</h3>
+      <button data-close-modal="update-modal" class="text-slate-400 hover:text-ink">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p id="update-summary" class="text-sm text-slate-300 mb-3"></p>
+      <pre id="update-notes" class="text-xs font-mono whitespace-pre-wrap overflow-auto p-3 rounded hidden" style="max-height: 30vh; background: var(--terminal); color: #e8e8e8;"></pre>
+      <p id="update-progress-text" class="text-xs text-slate-400 mt-3 hidden"></p>
+      <div style="height: 6px; margin-top: 6px; border-radius: 3px; overflow: hidden; background: var(--control);">
+        <div id="update-progress-bar" style="height: 100%; width: 0; background: var(--accent); transition: width 0.2s;"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" data-close-modal="update-modal">Later</button>
+      <button class="btn btn-primary" id="update-install">Install and restart</button>
     </div>
   </div>
 </div>
