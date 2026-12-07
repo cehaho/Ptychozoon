@@ -28,6 +28,7 @@
     "allow-network-enrich",
     "allow-network-identify",
     "allow-proxmox-discover",
+    "allow-unifi-discover",
     "allow-monitor-start",
     "allow-monitor-stop",
     "allow-alerts-notify",

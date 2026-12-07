@@ -67,6 +67,9 @@
     proxmox: {
       discover: (options) => invoke('proxmox_discover', options)
     },
+    unifi: {
+      discover: (options) => invoke('unifi_discover', options)
+    },
     image: {
       export: (format, data, fileName) => invoke('image_export', { format, data, fileName })
     },

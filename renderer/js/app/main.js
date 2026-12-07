@@ -34,6 +34,7 @@ import { bindNodeForm, openNodeModal } from './node-form.js';
 import { bindContextMenu, hideContextMenu, showNodeContextMenu } from './context-menu.js';
 import { bindDiscoveryControls, openDiscoveryModal } from './discovery-ui.js';
 import { bindProxmoxControls, openProxmoxModal } from './proxmox-ui.js';
+import { bindUnifiControls, openUnifiModal } from './unifi-ui.js';
 import { initTheme, toggleTheme } from './theme.js';
 import { initLatencyUi } from './latency-ui.js';
 import { initUpdates } from './updates.js';
@@ -271,6 +272,7 @@ function setupEventListeners() {
 
   document.getElementById('btn-discover').addEventListener('click', openDiscoveryModal);
   document.getElementById('btn-proxmox').addEventListener('click', openProxmoxModal);
+  document.getElementById('btn-unifi').addEventListener('click', openUnifiModal);
   document.getElementById('btn-snap').addEventListener('click', toggleSnapToGrid);
 
   document.getElementById('btn-import').addEventListener('click', async () => {
@@ -300,6 +302,7 @@ function setupEventListeners() {
   bindSshControls();
   bindDiscoveryControls();
   bindProxmoxControls();
+  bindUnifiControls();
   bindNodeForm();
   bindContextMenu();
   bindFlowControls();

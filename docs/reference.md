@@ -97,6 +97,19 @@ Le bouton **Proxmox** (barre d’outils, ou depuis la fenêtre de découverte) l
 - **Ajout** : les invités cochés (les invités en marche le sont d’office) deviennent des nœuds sous un conteneur `proxmox` nommé d’après l’hôte, créé au premier import. L’API ne donne pas l’adresse des invités : elle se saisit ensuite dans le formulaire du nœud, et d’ici là le nœud n’est pas supervisé.
 - **Limites** : pas de lecture des pools, des étiquettes, du disque ni de l’agent invité ; 8 nœuds et 512 invités au plus ; un nœud hors ligne laisse ses deux listes vides ; pas de vérification du certificat, donc ne pas se fier au nom de l’hôte pour l’authentification.
 
+## Import UniFi
+
+Le bouton **UniFi** (barre d’outils) lit une console UniFi OS (UDM, UCG, Cloud Key Gen2+…) par l’API officielle *Network Integration* (`https://<console>/proxy/network/integration/v1`, en-tête `X-API-KEY`), puis dessine les équipements, les clients et les câbles entre eux. Le code est dans `src-tauri/src/unifi.rs` (requêtes) et `renderer/js/unifi-map.js` (nœuds, câbles, placement).
+
+- **Clé d’API** : créée dans UniFi, Paramètres → Control Plane → Intégrations (UniFi Network 9.1 ou plus récent). Elle n’est **pas enregistrée** : elle ne sert qu’à ces requêtes, n’est écrite ni dans le fichier de topologie ni dans le trousseau, et aucun message d’erreur ne la répète.
+- **Requêtes** : `GET /v1/info`, `GET /v1/sites` (le premier site, ou celui dont le nom est saisi), `devices` et `clients` par pages de 200, et le détail de chaque équipement pour son `uplink.deviceId`. 256 équipements et 2048 clients au plus. TLS autosigné accepté par défaut (case décochable), port 443 sauf s’il est donné dans l’adresse.
+- **Numéros de port** : l’API officielle ne les donne pas. Si la console accepte aussi la clé sur l’ancienne API (`/proxy/network/api/s/<site>/stat/device` et `stat/sta`), le port du switch, la vitesse du lien montant, le fabricant (`oui`) et le type de la passerelle (`udm`, `ugw`…) y sont lus. Sinon les câbles sont tracés sans numéro de port, et la passerelle est l’unique équipement sans lien montant.
+- **Clients** : les clients VPN et Teleport sont ignorés ; les clients Wi-Fi (case) et ceux à MAC privée, administrée localement (case, décochée par défaut) sont facultatifs.
+- **Fusion** : un nœud existant est reconnu par sa MAC, puis par son adresse ; il garde son nom et sa position (sa MAC et son adresse sont complétées si elles manquaient). Un second import n’ajoute donc rien. La case « Move cables that UniFi sees elsewhere » (cochée par défaut) déplace le câble d’un nœud vers le parent vu par UniFi ; décochée, un parent déjà tracé est conservé.
+- **Câbles** : un lien `primary` du parent vers chaque équipement et client ; quand le numéro est connu, il part d’un port `Port N` créé en bas du parent. Les clients Wi-Fi ont le support `WiFi`, la vitesse vient de l’ancienne API (`1G`, `2.5G`…).
+- **Placement** : arbre de haut en bas, passerelle en haut, clients d’un équipement en grille de 6 colonnes sous lui, puis les équipements en aval. Si la passerelle est déjà sur le canevas, l’arbre se place sous elle ; sinon il est posé à droite des nœuds existants. Tout l’import s’annule en un seul *Annuler*.
+- **Limites** : pas de VLAN par client (l’API officielle ne le donne pas), pas de console auto-hébergée sans UniFi OS, un seul site par import. Testé sur des réponses construites d’après la spécification publiée par Ubiquiti, pas encore contre une vraie console.
+
 ## Flux de backup
 
 Un flux va de la machine sauvegardée à celle qui garde la copie (bouton **Backups** de la barre d’outils, ou clic droit sur un nœud → **New Backup Flow From Here**). Ce n’est pas un câble : il ne compte ni dans la logique parent / secours ni dans l’état « injoignable ». Il est dessiné en pointillés fléchés, avec sa légende (nom, âge du dernier backup) au-dessus des nœuds ; l’export image le reprend tel quel, à la couleur de son état ; la case **Show flows on the canvas** de la liste le masque (`settings.showFlows`), y compris dans l’export.
@@ -135,6 +148,7 @@ Ptychozoon/
 │       ├── search.js       # Analyse des requêtes de recherche et correspondance des nœuds
 │       ├── export.js       # Export image : SVG autonome, PNG, boîte d’options
 │       ├── discovery.js    # Découverte : noms et icônes suggérés, dédoublonnage, placement
+│       ├── unifi-map.js    # Import UniFi : nœuds, câbles et placement en arbre
 │       ├── history.js      # Historique de latence par nœud (tampon, stats, courbe)
 │       ├── desktop.js      # window.desktopAPI branché sur Tauri
 │       ├── known-hosts-admin.js  # Section « SSH host keys » de l’Admin
@@ -161,6 +175,7 @@ Ptychozoon/
 │           ├── flows-ui.js      # Flux de backup : liste, éditeur, flèches, vérification périodique
 │           ├── ssh.js           # Terminal SSH
 │           ├── proxmox-ui.js    # Invités Proxmox : jeton, liste, ajout au canevas
+│           ├── unifi-ui.js      # Import UniFi : clé d’API, aperçu, ajout au canevas
 │           ├── updates.js       # Mise à jour : vérification, modale, progression, redémarrage
 │           └── discovery-ui.js  # Fenêtre de découverte
 ├── scripts/

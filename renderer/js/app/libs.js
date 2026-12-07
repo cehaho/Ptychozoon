@@ -13,6 +13,7 @@ export const TopologyCanvas = g.TopologyCanvas;
 export const NodeSearch = g.NodeSearch;
 export const TopologyExport = g.TopologyExport;
 export const Discovery = g.Discovery;
+export const UnifiMap = g.UnifiMap;
 export const SnmpUI = g.SnmpUI;
 export const QuickActions = g.QuickActions;
 export const Admin = g.Admin;
