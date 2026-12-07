@@ -899,16 +899,18 @@ select option {
 }
 
 /* --- CONTAINER NODES --- */
+/* A container keeps one width: each child is a row, so adding one makes it
+   taller, never wider. (An absolutely placed box with width: auto shrinks to
+   fit its content, which made it grow sideways with every child.) */
 .node-container.is-container {
   min-width: 200px;
   min-height: 180px;
-  width: auto;
+  width: 300px;
   height: auto;
   border: 2px dashed var(--focus-ring);
   background: var(--bg-card);
 }
 .node-container.is-container.expanded {
-  width: auto;
   height: auto;
 }
 .node-container.is-container.collapsed {
@@ -1035,8 +1037,8 @@ select option {
 .container-content {
   padding: 12px;
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+  flex-direction: column;
+  gap: 8px;
   min-height: 80px;
   position: relative;
 }
