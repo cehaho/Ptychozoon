@@ -143,3 +143,78 @@ test('the imported document still loads', () => {
   assert.equal(container.zones.length, 2);
   assert.equal(loaded.document.nodes.filter((node) => node.zoneId).length, 3);
 });
+
+test('guests without a VLAN tag are grouped by their /24 subnet', () => {
+  const doc = { nodes: [], links: [] };
+  const untagged = [
+    { vmid: 1, name: 'zulip', type: 'lxc', mac: 'bc:24:11:00:00:01', address: '192.168.30.137' },
+    { vmid: 2, name: 'chatto', type: 'lxc', mac: 'bc:24:11:00:00:02', address: '192.168.30.207' },
+    { vmid: 3, name: 'dns', type: 'lxc', mac: 'bc:24:11:00:00:03', address: '192.168.0.220' },
+    { vmid: 4, name: 'ovh-sync', type: 'lxc', mac: 'bc:24:11:00:00:04', address: null }
+  ];
+  const stats = ProxmoxMap.applyGuests(doc, 'pve', untagged);
+  assert.equal(stats.zones, 2);
+  const container = stats.container;
+  const names = container.zones.map((zone) => zone.name).sort();
+  assert.deepEqual(names, ['192.168.0.0/24', '192.168.30.0/24']);
+  const net30 = container.zones.find((zone) => zone.subnet === '192.168.30.0/24');
+  assert.equal(net30.vlanId, undefined);
+  assert.equal(Topology.zoneBadge(net30), 'LAN');
+  const byName = Object.fromEntries(childrenOf(doc, container).map((node) => [node.name, node]));
+  assert.equal(byName.zulip.zoneId, net30.id);
+  assert.equal(byName.chatto.zoneId, net30.id);
+  assert.notEqual(byName.dns.zoneId, net30.id);
+  // No address anywhere: no zone.
+  assert.equal(byName['ovh-sync'].zoneId, undefined);
+
+  // The user gives the zone its VLAN number: a tagged guest of VLAN 30
+  // and a second import both land in the same zone.
+  net30.vlanId = 30;
+  assert.equal(Topology.zoneBadge(net30), 'VLAN 30');
+  const again = ProxmoxMap.applyGuests(doc, 'pve', [
+    untagged[0],
+    {
+      vmid: 5,
+      name: 'new',
+      type: 'lxc',
+      mac: 'bc:24:11:00:00:05',
+      vlan: 30,
+      address: '192.168.30.50'
+    }
+  ]);
+  assert.equal(again.zones, 0);
+  assert.equal(childrenOf(doc, container).find((node) => node.name === 'new').zoneId, net30.id);
+});
+
+test('a guest whose address was typed by hand is filed by that address', () => {
+  const doc = { nodes: [], links: [] };
+  const { container } = ProxmoxMap.ensureContainer(doc, 'pve');
+  const node = Topology.createNode({
+    id: 'ovh',
+    name: 'LXC Ovh sync',
+    address: '192.168.30.116',
+    containerId: container.id
+  });
+  doc.nodes.push(node);
+  ProxmoxMap.applyGuests(doc, 'pve', [{ vmid: 9, name: 'sync', type: 'lxc', address: null }]);
+  // "LXC Ovh sync" ends with the guest name "sync": matched, then filed.
+  assert.equal(container.zones[0].subnet, '192.168.30.0/24');
+  assert.equal(node.zoneId, container.zones[0].id);
+});
+
+test('subnetOf reads an IPv4 address only', () => {
+  assert.equal(ProxmoxMap.subnetOf('10.0.20.5'), '10.0.20.0/24');
+  assert.equal(ProxmoxMap.subnetOf(' 192.168.30.116 '), '192.168.30.0/24');
+  assert.equal(ProxmoxMap.subnetOf('2001:db8::1'), null);
+  assert.equal(ProxmoxMap.subnetOf('pve.lan'), null);
+  assert.equal(ProxmoxMap.subnetOf('300.1.1.1'), null);
+  assert.equal(ProxmoxMap.subnetOf(''), null);
+});
+
+test('zone badges never read VLAN undefined', () => {
+  assert.equal(Topology.zoneBadge({ vlanId: 10 }), 'VLAN 10');
+  assert.equal(Topology.zoneBadge({ vlanId: '20' }), 'VLAN 20');
+  assert.equal(Topology.zoneBadge({ vlanId: 0 }), 'LAN');
+  assert.equal(Topology.zoneBadge({}), 'LAN');
+  assert.equal(Topology.zoneBadge(null), 'LAN');
+});

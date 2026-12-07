@@ -717,6 +717,13 @@
     return node;
   }
 
+  // The badge of a VLAN zone: `VLAN 30`, or `LAN` for a zone grouped by
+  // subnet whose VLAN number is not known (no id, or 0).
+  function zoneBadge(zone) {
+    const vlan = Number(zone && zone.vlanId);
+    return Number.isInteger(vlan) && vlan > 0 ? 'VLAN ' + vlan : 'LAN';
+  }
+
   function secretType(node) {
     const secret = node && node.sshSecret;
     if (!secret || (secret.type !== 'password' && secret.type !== 'passphrase')) return '';
@@ -833,6 +840,7 @@
     setCable: setCable,
     removeNode: removeNode,
     createNode: createNode,
+    zoneBadge: zoneBadge,
     collectPorts: collectPorts,
     secretType: secretType,
     stripNodeSecretValues: stripNodeSecretValues,

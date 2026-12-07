@@ -1,7 +1,7 @@
 // Editing on the canvas with the mouse: dragging nodes (also into containers
 // and VLAN zones), drawing links between ports, deleting the selected link.
 
-import { AppDialog, TopologyCanvas } from './libs.js';
+import { AppDialog, Topology, TopologyCanvas } from './libs.js';
 import { state } from './state.js';
 import { toastSuccess } from './ui.js';
 import { saveConfig } from './io.js';
@@ -391,7 +391,7 @@ export async function endNodeDrag(e) {
           .find((n) => n.id === droppedOnContainer)
           ?.zones?.find((z) => z.id === droppedOnZone)
       : null;
-    const zoneName = zone ? ` (VLAN ${zone.vlanId})` : '';
+    const zoneName = zone ? ` (${Topology.zoneBadge(zone)})` : '';
     saveStateForUndo(`Add node "${dragNode.name}" to container${zoneName}`);
     const node = state.config.nodes.find((n) => n.id === dragNode.id);
     if (node) {

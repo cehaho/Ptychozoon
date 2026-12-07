@@ -1,5 +1,8 @@
 // Proxmox import: puts the guests of a Proxmox VE host under its container
 // node, one VLAN zone per VLAN tag, with the address and MAC the API gave.
+// A guest without a tag (its VLAN set by the switch port, not by Proxmox)
+// goes into a zone per IPv4 /24 instead: `192.168.30.0/24`, badge `LAN`
+// until the user types its VLAN number in the container's zones.
 //
 // Pure functions only. app/proxmox-ui.js owns the dialog and saves the
 // document; src-tauri/src/proxmox.rs gives each guest `{ vmid, name, type,
@@ -38,6 +41,16 @@
   function vlanOf(guest) {
     const vlan = Number(guest && guest.vlan);
     return Number.isInteger(vlan) && vlan >= 1 && vlan <= 4094 ? vlan : null;
+  }
+
+  // `192.168.30.0/24` for an IPv4 address; the prefix is not known, /24 is
+  // the usual home and lab network. Nothing for IPv6 or a name.
+  function subnetOf(address) {
+    const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(text(address));
+    if (!match) return null;
+    const octets = match.slice(1, 4).map(Number);
+    if (octets.some((octet) => octet > 255)) return null;
+    return octets.join('.') + '.0/24';
   }
 
   function macOf(value) {
@@ -85,6 +98,23 @@
     return zone;
   }
 
+  // The zone of this subnet, made by an earlier import (same `subnet`) or
+  // created now.
+  function ensureSubnetZone(container, subnet) {
+    if (!Array.isArray(container.zones)) container.zones = [];
+    const existing = container.zones.find((zone) => zone.subnet === subnet);
+    if (existing) return existing;
+    const third = Number(subnet.split('.')[2]) || 0;
+    const zone = {
+      id: 'zone_' + container.id + '_net_' + subnet.replace(/\W+/g, '_').replace(/_+$/, ''),
+      name: subnet,
+      subnet: subnet,
+      color: ZONE_COLORS[third % ZONE_COLORS.length]
+    };
+    container.zones.push(zone);
+    return zone;
+  }
+
   function findGuestNode(doc, container, guest) {
     const children = doc.nodes.filter((node) => node.containerId === container.id);
     const mac = macOf(guest.mac);
@@ -116,10 +146,19 @@
     (guests || []).forEach((guest, index) => {
       if (!guest || typeof guest !== 'object') return;
       const vlan = vlanOf(guest);
-      const zone = vlan === null ? null : ensureZone(container, vlan);
       const address = text(guest.address);
       const mac = macOf(guest.mac);
       const existing = findGuestNode(doc, container, guest);
+      // No tag: the subnet of the reported address, else of the address
+      // already typed on the node.
+      const subnet =
+        vlan === null ? subnetOf(address) || subnetOf(existing && existing.address) : null;
+      const zone =
+        vlan !== null
+          ? ensureZone(container, vlan)
+          : subnet
+            ? ensureSubnetZone(container, subnet)
+            : null;
       if (existing) {
         if (!text(existing.address) && address) existing.address = address;
         if (!existing.mac && mac) existing.mac = mac;
@@ -149,6 +188,8 @@
   return {
     ensureContainer: ensureContainer,
     ensureZone: ensureZone,
+    ensureSubnetZone: ensureSubnetZone,
+    subnetOf: subnetOf,
     applyGuests: applyGuests
   };
 });

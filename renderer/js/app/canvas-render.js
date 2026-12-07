@@ -294,7 +294,7 @@ export function renderTree(nodes) {
               <div class="vlan-zone-header" data-toggle-zone="${escapeHtml(zone.id)}">
                 <div class="vlan-zone-header-left">
                   <span class="vlan-zone-badge" style="background: ${zoneColor}20; color: ${zoneColor}; border: 1px solid ${zoneColor}40;">
-                    VLAN ${escapeHtml(zone.vlanId)}
+                    ${escapeHtml(Topology.zoneBadge(zone))}
                   </span>
                   <span class="vlan-zone-name">${escapeHtml(zone.name)}</span>
                 </div>
