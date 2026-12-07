@@ -255,3 +255,45 @@ test('link speeds use the labels of the cable form', () => {
   assert.equal(UnifiMap.speedLabel(0), null);
   assert.equal(UnifiMap.speedLabel('x'), null);
 });
+
+test('a switch with many numbered ports gets room for its wider node', () => {
+  const clients = [];
+  for (let port = 1; port <= 16; port += 1) {
+    clients.push({
+      id: 'c' + port,
+      name: 'host' + port,
+      mac: '00:11:22:33:44:' + String(port).padStart(2, '0'),
+      type: 'WIRED',
+      uplinkDeviceId: 'sw',
+      uplinkPort: port
+    });
+  }
+  const data = {
+    devices: [
+      { id: 'gw', name: 'GW', mac: '74:83:c2:00:00:01', kind: 'gateway' },
+      {
+        id: 'sw',
+        name: 'SW',
+        mac: '74:83:c2:00:00:02',
+        kind: 'switch',
+        uplinkDeviceId: 'gw',
+        uplinkPort: 1
+      },
+      {
+        id: 'ap',
+        name: 'AP',
+        mac: '74:83:c2:00:00:03',
+        kind: 'ap',
+        uplinkDeviceId: 'gw',
+        uplinkPort: 2
+      }
+    ],
+    clients: clients
+  };
+  const doc = { nodes: [], links: [], ports: [] };
+  UnifiMap.applyImport(doc, data);
+  const sw = doc.nodes.find((node) => node.name === 'SW');
+  const ap = doc.nodes.find((node) => node.name === 'AP');
+  // The switch box is (16 + 1) * 56 px wide: the AP sits clear of it.
+  assert.ok(Math.abs(ap.x - sw.x) > (17 * 56) / 2, 'switch ' + sw.x + ', AP ' + ap.x);
+});

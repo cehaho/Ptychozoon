@@ -437,8 +437,9 @@ export function renderTree(nodes) {
     const position = nodePosition(node, levels, maxLevel);
     el.style.left = position.x + 'px';
     el.style.top = position.y + 'px';
-    el.style.width = '140px';
-    el.style.height = '140px';
+    const size = TopologyCanvas.nodeSize(node.ports);
+    el.style.width = size.width + 'px';
+    el.style.height = size.height + 'px';
     el.style.pointerEvents = 'auto';
 
     const view = statusView(node.status);

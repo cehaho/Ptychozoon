@@ -437,3 +437,27 @@ test('portLabel hides the generic anchors and keeps real port names', () => {
   assert.equal(Canvas.portLabel({}), '');
   assert.equal(Canvas.portLabel(null), '');
 });
+
+test('nodeSize widens a node so its port names do not overlap', () => {
+  assert.deepEqual(Canvas.nodeSize([]), { width: 140, height: 140 });
+  // The default IN / OUT anchors have no label: the node keeps its size.
+  assert.deepEqual(
+    Canvas.nodeSize([
+      { id: 'a', name: 'IN', side: 'top' },
+      { id: 'b', name: 'OUT', side: 'bottom' }
+    ]),
+    { width: 140, height: 140 }
+  );
+  const ports = [];
+  for (let i = 1; i <= 8; i += 1) ports.push({ id: 'p' + i, name: 'Port ' + i, side: 'bottom' });
+  const size = Canvas.nodeSize(ports);
+  assert.equal(size.width, 9 * Canvas.PORT_SPACING);
+  assert.equal(size.height, 140);
+  // Each label gets at least PORT_SPACING pixels along the side.
+  assert.ok(size.width / 9 >= Canvas.PORT_SPACING);
+  const side = Canvas.nodeSize(
+    Array.from({ length: 10 }, (_, i) => ({ id: 'l' + i, name: 'eth' + i, side: 'left' }))
+  );
+  assert.equal(side.width, 140);
+  assert.ok(side.height > 140);
+});

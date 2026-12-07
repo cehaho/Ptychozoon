@@ -34,6 +34,9 @@
   const DEVICE_WIDTH = 220; // a device with nothing below it
   const SUBTREE_GAP = 80;
   const MARGIN = 400; // between the import and the nodes already there
+  // A node with N numbered ports on its bottom side is (N + 1) * 56 px wide
+  // (TopologyCanvas.nodeSize): its subtree needs at least that much room.
+  const PORT_SPACING = 56;
 
   function text(value) {
     return typeof value === 'string' ? value.trim() : '';
@@ -187,7 +190,13 @@
     devices.forEach((child, index) => {
       deviceWidth += measure(child, childrenOf, widths) + (index > 0 ? SUBTREE_GAP : 0);
     });
-    const width = Math.max(DEVICE_WIDTH, clientWidth, deviceWidth);
+    const ports = new Set(
+      children
+        .filter((child) => Number.isInteger(child.uplinkPort))
+        .map((child) => child.uplinkPort)
+    ).size;
+    const ownWidth = ports > 0 ? (ports + 1) * PORT_SPACING + SUBTREE_GAP : 0;
+    const width = Math.max(DEVICE_WIDTH, ownWidth, clientWidth, deviceWidth);
     widths.set(entry.key, width);
     return width;
   }
