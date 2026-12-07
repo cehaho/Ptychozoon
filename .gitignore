@@ -1,4 +1,6 @@
 node_modules/
+# Updater signing keys: the private key never leaves the maintainer's machine.
+.tauri/
 dist/
 renderer/vendor/
 *.log

@@ -38,6 +38,9 @@
     "allow-snmp-start",
     "allow-snmp-stop",
     "allow-flows-check",
-    "allow-flows-approve"
+    "allow-flows-approve",
+    "allow-updates-check",
+    "allow-updates-install",
+    "allow-updates-restart"
   ]
 }

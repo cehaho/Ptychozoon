@@ -19,6 +19,7 @@ mod secrets;
 mod snmp;
 mod ssh;
 mod topology;
+mod updates;
 
 use std::sync::{Arc, Mutex as StdMutex};
 
@@ -283,6 +284,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState {
             ssh: Arc::new(Mutex::new(ssh::Hub::new())),
             monitor: Mutex::new(None),
@@ -331,6 +333,9 @@ pub fn run() {
             snmp::snmp_stop,
             flows::flows_check,
             flows::flows_approve,
+            updates::updates_check,
+            updates::updates_install,
+            updates::updates_restart,
         ])
         .run(tauri::generate_context!())
         .expect("error while building tauri application");

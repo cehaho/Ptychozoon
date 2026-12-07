@@ -36,6 +36,7 @@ import { bindDiscoveryControls, openDiscoveryModal } from './discovery-ui.js';
 import { bindProxmoxControls, openProxmoxModal } from './proxmox-ui.js';
 import { initTheme, toggleTheme } from './theme.js';
 import { initLatencyUi } from './latency-ui.js';
+import { initUpdates } from './updates.js';
 
 // Quick actions (actions.js) report through the page toasts and open the
 // traceroute modal.
@@ -73,6 +74,8 @@ async function init() {
   initMinimap();
 
   if (window.desktopAPI) startMonitoring();
+
+  initUpdates();
 }
 
 async function loadConfig() {

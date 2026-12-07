@@ -1,9 +1,15 @@
 name: Release builds
 
-# Installers for Windows, Linux and macOS.
-# - Pushing a tag `v*` builds them and attaches them to a draft GitHub release.
+# Installers for Windows (Linux and macOS are commented out in the matrix).
+# - Pushing a tag `v*` builds them, signs the updater bundles they contain, and
+#   attaches everything to a draft GitHub release, `latest.json` included. The
+#   updater reads that manifest from `releases/latest/download/latest.json`.
 # - "Run workflow" (Actions tab) or a PR that changes this file builds them as
 #   downloadable workflow artifacts only.
+#
+# Signing needs the `TAURI_SIGNING_PRIVATE_KEY` secret (the private key of the
+# `plugins.updater.pubkey` pair in tauri.conf.json) and, when the key has one,
+# `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 
 on:
   push:
@@ -23,10 +29,14 @@ jobs:
         include:
           - os: windows-latest
             name: windows
-          - os: ubuntu-24.04
-            name: linux
-          - os: macos-latest
-            name: macos
+            platform: windows-x86_64
+          # Windows only for now. Uncomment to build Linux and macOS again:
+          # - os: ubuntu-24.04
+          #   name: linux
+          #   platform: linux-x86_64
+          # - os: macos-latest
+          #   name: macos
+          #   platform: darwin-aarch64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -52,18 +62,40 @@ jobs:
       - run: npm ci
 
       - name: Build installers
-        run: npm run build
+        run: npm run build:release
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
       - uses: actions/upload-artifact@v4
         with:
           name: ptychozoon-${{ matrix.name }}
           path: |
             src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/nsis/*.exe.sig
             src-tauri/target/release/bundle/msi/*.msi
+            src-tauri/target/release/bundle/msi/*.msi.sig
             src-tauri/target/release/bundle/deb/*.deb
             src-tauri/target/release/bundle/rpm/*.rpm
             src-tauri/target/release/bundle/appimage/*.AppImage
+            src-tauri/target/release/bundle/appimage/*.AppImage.sig
             src-tauri/target/release/bundle/dmg/*.dmg
+            src-tauri/target/release/bundle/macos/*.app.tar.gz
+            src-tauri/target/release/bundle/macos/*.app.tar.gz.sig
+          if-no-files-found: error
+
+      # The files the updater downloads, kept apart from the installers so the
+      # manifest job can tell which target each signature signs.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: updater-${{ matrix.platform }}
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/nsis/*.exe.sig
+            src-tauri/target/release/bundle/appimage/*.AppImage
+            src-tauri/target/release/bundle/appimage/*.AppImage.sig
+            src-tauri/target/release/bundle/macos/*.app.tar.gz
+            src-tauri/target/release/bundle/macos/*.app.tar.gz.sig
           if-no-files-found: error
 
       - name: Attach to a draft release
@@ -73,8 +105,43 @@ jobs:
           draft: true
           files: |
             src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/nsis/*.exe.sig
             src-tauri/target/release/bundle/msi/*.msi
+            src-tauri/target/release/bundle/msi/*.msi.sig
             src-tauri/target/release/bundle/deb/*.deb
             src-tauri/target/release/bundle/rpm/*.rpm
             src-tauri/target/release/bundle/appimage/*.AppImage
+            src-tauri/target/release/bundle/appimage/*.AppImage.sig
             src-tauri/target/release/bundle/dmg/*.dmg
+            src-tauri/target/release/bundle/macos/*.app.tar.gz
+            src-tauri/target/release/bundle/macos/*.app.tar.gz.sig
+
+  # Runs once every platform has attached its bundles, so `latest.json` lists
+  # all of them. It stays on the draft release until that release is published,
+  # which is when `releases/latest` starts returning it.
+  manifest:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: updater-*
+          path: updater
+
+      - name: Build latest.json
+        run: |
+          node scripts/update-manifest.js \
+            --root updater \
+            --version "$(node -p "require('./package.json').version")" \
+            --base-url "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}" \
+            --notes "Ptychozoon ${{ github.ref_name }} — https://github.com/${{ github.repository }}/releases/tag/${{ github.ref_name }}" \
+            --out latest.json
+
+      - name: Attach latest.json to the draft release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: latest.json

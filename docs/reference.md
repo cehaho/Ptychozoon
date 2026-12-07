@@ -114,7 +114,7 @@ Un flux va de la machine sauvegardée à celle qui garde la copie (bouton **Back
 
 ```
 Ptychozoon/
-├── src-tauri/              # Commandes Tauri : config, SSH, ping, scan, empreinte, invités Proxmox, sondes, secrets
+├── src-tauri/              # Commandes Tauri : config, SSH, ping, scan, empreinte, invités Proxmox, sondes, secrets, mises à jour
 ├── tailwind.css            # Entrée Tailwind : @import, @theme (couleurs, rayons, polices, tailles) et @source ./renderer
 ├── lib/hosts.js            # Réexporte renderer/js/hosts.js pour les tests Node
 ├── renderer/
@@ -161,11 +161,13 @@ Ptychozoon/
 │           ├── flows-ui.js      # Flux de backup : liste, éditeur, flèches, vérification périodique
 │           ├── ssh.js           # Terminal SSH
 │           ├── proxmox-ui.js    # Invités Proxmox : jeton, liste, ajout au canevas
+│           ├── updates.js       # Mise à jour : vérification, modale, progression, redémarrage
 │           └── discovery-ui.js  # Fenêtre de découverte
 ├── scripts/
 │   ├── copy-vendor.js      # Copie xterm et Lucide, compile Tailwind dans renderer/vendor
-│   └── dev-server.js       # Sert renderer/ sur 127.0.0.1:1420
-└── test/                   # hosts, topology, probe, secrets, config, structure du renderer
+│   ├── dev-server.js       # Sert renderer/ sur 127.0.0.1:1420
+│   └── update-manifest.js  # Écrit le latest.json de l’updater à partir des artefacts signés
+└── test/                   # hosts, topology, probe, secrets, config, structure du renderer, manifeste de mise à jour
 ```
 
 Les fichiers de `renderer/js/` sont des scripts classiques qui exposent chacun un global (les tests les chargent avec `require`). `index.html` les charge dans l’ordre, puis `js/app/main.js` en module ; les modules de `js/app/` s’importent entre eux et ne publient rien sur `window`. Aucune page n’ayant de script ni de gestionnaire d’événement en ligne, la CSP limite les scripts à `'self'`.
@@ -224,6 +226,22 @@ Le canevas et le tableau Admin lisent et écrivent **un seul** document :
 `address` est une IPv4, une IPv6 ou un nom d’hôte. Un `port` numérique fait utiliser le TCP au lieu du ping. Les positions `x` et `y` sont des pixels du monde (entiers ou décimaux, négatifs compris), sans borne. Un câble est un `link` (`primary` ou `failover`) entre deux ports de nœuds. Les anciens `primaryParentId` / `secondaryParentId`, et l’ancien tableau `connections`, deviennent des `links` au premier chargement. Conteneurs et zones VLAN restent sur leurs nœuds. Les réglages SSH d’un nœud sont le port, l’utilisateur, le mode d’auth (`password` ou `key`), et le chemin de clé optionnel. Un secret enregistré n’apparaît que comme `sshSecret: { "type": "password" }` ou `"passphrase"`. Le secret lui-même n’est pas dans ce document.
 
 Une sauvegarde est refusée si le JSON n’a pas de tableau `nodes` ni de `schemaVersion` supporté. Le nouveau fichier est écrit dans un temporaire du même dossier, puis renommé. Le fichier précédent est conservé en `config.json.bak`. L’import affiche le nombre de nœuds, de liens et la version, et demande confirmation avant de remplacer le document ouvert.
+
+## Mises à jour
+
+L’application vérifie une fois au démarrage, et à la demande par le bouton de la barre d’outils, le manifeste publié avec chaque release :
+
+```
+https://github.com/cehaho/Ptychozoon/releases/latest/download/latest.json
+```
+
+Ce fichier est écrit par `scripts/update-manifest.js`, à la fin du workflow de release, à partir des artefacts `updater-<cible>` signés que chaque système a produits. Il donne, pour chaque cible, l’URL du bundle et le contenu de son fichier `.sig` : `windows-x86_64-nsis`, `linux-x86_64-appimage`, `darwin-aarch64-app`, et la forme courte (`windows-x86_64`, etc.) que l’updater essaie en second.
+
+Une mise à jour n’est acceptée que si sa signature correspond à `plugins.updater.pubkey` dans `src-tauri/tauri.conf.json`. La clé privée n’est pas dans le dépôt : `npm run build:release` la lit dans `TAURI_SIGNING_PRIVATE_KEY` (et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` si elle en a une), variables fournies par les secrets GitHub du même nom. Sans ce secret, `npm run build:release` échoue ; `npm run build`, qui ne produit pas d’artefacts de mise à jour, reste utilisable.
+
+Seuls les paquets que l’updater sait remplacer se mettent à jour seuls : l’AppImage sous Linux, l’installeur NSIS sous Windows et le bundle `.app` sous macOS. Un `.deb`, un `.rpm` ou un `.msi` reçoit l’annonce mais doit être réinstallé à la main, et la fenêtre le dit au lieu de proposer l’installation. Le code est dans `src-tauri/src/updates.rs` (commandes `updates_check`, `updates_install`, `updates_restart`) et `renderer/js/app/updates.js` (modale et progression).
+
+`test/update-manifest.test.js` couvre le manifeste : clés de cible, priorité de l’installeur NSIS sur le MSI, et fichiers ignorés.
 
 ## Paquets
 

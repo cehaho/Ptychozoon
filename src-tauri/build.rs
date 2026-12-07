@@ -32,6 +32,9 @@ fn main() {
         "snmp_stop",
         "flows_check",
         "flows_approve",
+        "updates_check",
+        "updates_install",
+        "updates_restart",
     ];
     tauri_build::try_build(
         tauri_build::Attributes::new()

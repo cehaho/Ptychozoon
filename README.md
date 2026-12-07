@@ -18,7 +18,7 @@ Dessinez votre réseau, voyez en direct quels équipements répondent, et ouvrez
 - **Flux de backup** : flèches de la machine sauvegardée vers sa copie, vertes, orange (en retard) ou rouges (en échec) selon la date du dernier backup, lue par SSH (dossier ou commande) ou HTTP.
 - **SSH** : terminal intégré, mot de passe ou clé, vérification des clés d’hôte.
 - **Actions rapides** : copier l’adresse, ouvrir l’interface web, traceroute, Wake-on-LAN.
-- **Recherche** (`Ctrl+F`), export PNG / SVG, import / export JSON, thèmes sombre et clair.
+- **Mises à jour** : l’application vérifie les nouvelles versions au démarrage et s’installe elle-même (AppImage, installeur Windows, macOS).
 - **Secrets** dans le trousseau du système (Gestionnaire d’identification sous Windows), jamais dans les fichiers ni les exports.
 
 ## Installation
@@ -26,6 +26,8 @@ Dessinez votre réseau, voyez en direct quels équipements répondent, et ouvrez
 Les installateurs Windows (`.exe`, `.msi`), Linux (`.deb`, `.rpm`, `.AppImage`) et macOS (`.dmg`) sont publiés sur la page [Releases](https://github.com/cehaho/Ptychozoon/releases).
 
 Ils ne sont pas signés : au premier lancement, Windows affiche « Windows a protégé votre ordinateur » (cliquer sur **Informations complémentaires**, puis **Exécuter quand même**) et macOS demande d’ouvrir l’application depuis **Réglages Système → Confidentialité et sécurité**.
+
+À partir de la 1.2.0, l’application installée depuis l’AppImage, l’installeur Windows ou le `.dmg` vérifie au démarrage si une version plus récente est publiée, et propose de l’installer puis de redémarrer. Un `.deb`, un `.rpm` ou un `.msi` se remplace à la main : ces paquets ne peuvent pas se mettre à jour eux-mêmes.
 
 ## Compiler depuis les sources
 
@@ -37,6 +39,7 @@ cd Ptychozoon
 npm install
 npm start          # lance l’application
 npm run build      # construit les installateurs du système courant
+npm run build:release  # idem, signé pour l’updater (TAURI_SIGNING_PRIVATE_KEY requis)
 npm test           # tests JavaScript et Rust
 npm run lint       # ESLint, Prettier, cargo fmt, clippy
 ```
